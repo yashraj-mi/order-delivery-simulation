@@ -1,9 +1,7 @@
-.venv/
-venv/
 __pycache__/
-*.py[cod]
-*$py.class
-media/
-staticfiles/
+*.pyc
 .pytest_cache/
-network/
+.venv/
+*.net.xml
+!tests/fixtures/*.net.xml
+*.osm
