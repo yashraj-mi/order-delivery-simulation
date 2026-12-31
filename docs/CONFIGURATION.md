@@ -2,15 +2,20 @@
 
 All files are in `config/`. Restart the app after a change.
 
-## warehouses.py
+## Network (settings.py)
 
-```python
-{
-    "id": "warehouse_3",          # unique
-    "lat": 23.106505,
-    "lon": 72.593284,
-    "fleet": {"two_wheeler": 2, "van": 1},   # vehicles owned
-},
+`NETWORK_FILE` is the network to load, relative to the project folder or a full
+path. `NET_FILE` or `--net` overrides it.
+
+## warehouses/<network name>.json
+
+Written by `python main.py add-warehouse`. It can also be edited by hand.
+
+```json
+[
+  {"id": "warehouse_1", "lat": 23.1064, "lon": 72.6008,
+   "fleet": {"two_wheeler": 2, "van": 1}}
+]
 ```
 
 A type that is missing or 0 is never sent from that warehouse.
@@ -43,6 +48,6 @@ To add a type: add it to `VEHICLES`, use it in a rule, and give warehouses a cou
 | `TRAFFIC_BUFFER` | 1.2 | multiplier on driving time |
 | `ROAD_SEARCH_RADIUS` | 200 | metres from a point to a road |
 
-## settings.py
+## Other settings (settings.py)
 
 File paths and the `SUMO_BINARY`, `SIM_SPEED` and `NET_FILE` environment variables.

@@ -5,8 +5,15 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_DIR = BASE_DIR / "config"
 
-# override with the NET_FILE environment variable to try another network
-NET_FILE = Path(os.environ.get("NET_FILE", BASE_DIR / "network" / "chandkheda.net.xml"))
+# ===== CHANGE THIS LINE TO USE ANOTHER NETWORK =====
+# path relative to the project folder, or a full path
+NETWORK_FILE = "network/chandkheda.net.xml"
+# ====================================================
+
+# the NET_FILE environment variable or --net overrides the line above
+NET_FILE = BASE_DIR / os.environ.get("NET_FILE", NETWORK_FILE)
+
+WAREHOUSE_DIR = CONFIG_DIR / "warehouses"   # one JSON file per network
 GUI_SETTINGS_FILE = CONFIG_DIR / "gui_settings.xml"
 
 SUMO_BINARY = os.environ.get("SUMO_BINARY", "sumo-gui")  # "sumo" = no window

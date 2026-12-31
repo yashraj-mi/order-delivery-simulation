@@ -7,9 +7,9 @@ def clock_text(moment):
 
 
 def print_closed(now):
-    print(f"\nCurrent IST time: {now.strftime('%I:%M %p')}")
+    print(f"\nCurrent time: {now.strftime('%I:%M %p %Z')}")
     print(f"Orders can be created only from {START_TIME.strftime('%I:%M %p')} "
-          f"to {END_TIME.strftime('%I:%M %p')} IST.")
+          f"to {END_TIME.strftime('%I:%M %p')} {now.strftime('%Z')}.")
 
 
 def print_booking(order, result, now):

@@ -19,7 +19,7 @@ def create_order(order_id):
     """Return a new Order, or None if ordering is closed."""
     if not _check_open():
         return None
-    print(f"Current IST Time: {ordering_hours.now_local().strftime('%I:%M:%S %p')}")
+    print(f"Current time: {ordering_hours.now_local().strftime('%I:%M:%S %p %Z')}")
     print(f"\n--- Create order #{order_id} ---")
     order = Order(id=order_id,
                   customer=ask_text("Customer name : "),

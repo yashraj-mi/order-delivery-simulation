@@ -18,6 +18,7 @@ cli  ──►  services  ──►  simulation  ──►  SUMO
 | `simulation/sumo_client.py` | SUMO process, vehicle types, dispatch |
 | `simulation/routing.py` | nearest road, routes, distance and time |
 | `simulation/map_view.py` | markers and zoom |
+| `warehouse_store.py` | load and save warehouses per network |
 | `cli/` | prompts, printing, keyboard thread, main loop |
 
 Only `simulation/` (and the picker tool) imports `traci`. Services receive the

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "warehouse_1",
+    "lat": 23.110717,
+    "lon": 72.586704,
+    "fleet": {
+      "two_wheeler": 2,
+      "car": 1,
+      "van": 1,
+      "truck": 1,
+      "bicycle": 2
+    }
+  },
+  {
+    "id": "warehouse_2",
+    "lat": 23.101067,
+    "lon": 72.590323,
+    "fleet": {
+      "two_wheeler": 2,
+      "car": 1,
+      "van": 1,
+      "truck": 1,
+      "bicycle": 2
+    }
+  },
+  {
+    "id": "warehouse_3",
+    "lat": 23.10953,
+    "lon": 72.597884,
+    "fleet": {
+      "two_wheeler": 2,
+      "car": 1,
+      "van": 1,
+      "truck": 1,
+      "bicycle": 2
+    }
+  }
+]

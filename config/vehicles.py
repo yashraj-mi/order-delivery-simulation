@@ -18,9 +18,10 @@ VEHICLES = {
 
 # (largest quantity, vehicle type), checked from top to bottom
 QUANTITY_RULES = [
-    (3, "bicycle"),       # 1 to 3
-    (9, "two_wheeler"),   # 4 to 9
-    (19, "car"),          # 10 to 19
-    (29, "van"),          # 20 to 29
+    (9, "two_wheeler"),   # 1 to 9
+    (19, "van"),          # 10 to 19
 ]
 LARGE_ORDER_VEHICLE = "truck"   # everything above the last rule
+
+# suggested counts when a new warehouse is created
+DEFAULT_FLEET = {"two_wheeler": 2, "car": 1, "van": 1, "truck": 1, "bicycle": 2}

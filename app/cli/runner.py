@@ -19,16 +19,35 @@ from app.services.fleet import Fleet
 from app.simulation.map_view import MapView
 from app.simulation.routing import Router
 from app.simulation.sumo_client import SimulationClosed, SumoClient, load_network
-from config.settings import NET_FILE, SIM_SPEED
+from config.settings import SIM_SPEED
+from tools.pick_warehouse import pick
 
 
-def main():
+def first_run_setup(net_file):
+    """Return the warehouses, creating the first one if there is none."""
+    warehouses = load_warehouses(net_file)
+    if warehouses:
+        return warehouses
+    print(f"No warehouses yet for {net_file.name}. Create one before taking orders.")
+    try:
+        answer = input("Create one now? (Y/n): ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        answer = "n"
+    if answer != "n":
+        pick(net_file)
+        warehouses = load_warehouses(net_file)
+    if not warehouses:
+        raise SystemExit("No warehouse created. Run: python main.py add-warehouse")
+    return warehouses
+
+
+def run(net_file):
     if SIM_SPEED <= 0:
         raise SystemExit("SIM_SPEED must be above 0")
-    warehouses = load_warehouses()
-    net = load_network(NET_FILE)
+    net = load_network(net_file)
+    warehouses = first_run_setup(net_file)
 
-    sumo = SumoClient(NET_FILE)
+    sumo = SumoClient(net_file)
     map_view = MapView(sumo.has_window)
     fleet = Fleet(warehouses)
     booking = BookingService(warehouses, fleet, Router(net), map_view)
@@ -73,7 +92,7 @@ def main():
             print_events(delivery.update(sim_now()), sim_now())
 
             # one simulation step is 1 second; it takes 1 / SIM_SPEED real seconds
-            time.sleep(max(0.0, 1 / SIM_SPEED - (time.monotonic() - tick)))
+            time.sleep(max(0.0, 1.0 / SIM_SPEED - (time.monotonic() - tick)))
 
         input("\nAll vehicles are back. Press Enter to close.")
     except (KeyboardInterrupt, EOFError):

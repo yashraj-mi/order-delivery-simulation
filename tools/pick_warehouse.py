@@ -1,14 +1,14 @@
-"""Pick warehouse locations on the SUMO map and print config blocks.
+"""Create warehouses for the current network and save them.
 
-    python tools/pick_warehouse.py
-    python tools/pick_warehouse.py --net path/to/other.net.xml
-    python tools/pick_warehouse.py --manual        # paste instead of auto-detect
+    python main.py add-warehouse                          # click on the map
+    python main.py add-warehouse --manual                 # paste positions
+    python main.py add-warehouse --at 23.1064 72.6008     # no window
+
+`python tools/pick_warehouse.py` does the same as the first command.
 
 In the SUMO window: right-click the spot, then choose
 "Copy cursor geo-position to clipboard". The tool reads the clipboard.
-Press Ctrl+C to finish.
 """
-import argparse
 import re
 import sys
 import time
@@ -18,16 +18,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import traci  # noqa: E402
 
+from app import warehouse_store  # noqa: E402
 from app.cli.prompts import ask_int  # noqa: E402
-from app.config_loader import load_warehouses  # noqa: E402
+from app.config_loader import parse_warehouses  # noqa: E402
 from app.simulation.map_view import MapView  # noqa: E402
 from app.simulation.routing import Router  # noqa: E402
 from app.simulation.sumo_client import SimulationClosed, SumoClient, load_network  # noqa: E402
-from config.settings import NET_FILE  # noqa: E402
-from config.vehicles import VEHICLES  # noqa: E402
+from config.vehicles import DEFAULT_FLEET, VEHICLES  # noqa: E402
 
 PAIR = re.compile(r"\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*")
-DEFAULT_FLEET = {"two_wheeler": 2, "car": 1, "van": 1, "truck": 1, "bicycle": 2}
 
 
 def parse_pair(text):
@@ -50,16 +49,6 @@ def next_id(used):
     while f"warehouse_{number}" in used:
         number += 1
     return f"warehouse_{number}"
-
-
-def format_block(name, lat, lon, fleet):
-    items = ", ".join(f'"{kind}": {count}' for kind, count in fleet.items())
-    return ("    {\n"
-            f'        "id": "{name}",\n'
-            f'        "lat": {lat},\n'
-            f'        "lon": {lon},\n'
-            f'        "fleet": {{{items}}},\n'
-            "    },")
 
 
 def open_clipboard():
@@ -100,29 +89,80 @@ def wait_for_point(clipboard, last_seen):
         time.sleep(0.3)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Pick warehouse locations.")
-    parser.add_argument("--net", default=str(NET_FILE), help="network file")
-    parser.add_argument("--manual", action="store_true", help="paste positions yourself")
-    args = parser.parse_args()
+def ask_fleet():
+    """Vehicle counts; at least one vehicle is required."""
+    while True:
+        fleet = {kind: ask_int(f"  {kind} count [{DEFAULT_FLEET.get(kind, 0)}]: ",
+                               minimum=0, default=DEFAULT_FLEET.get(kind, 0))
+                 for kind in VEHICLES}
+        if any(fleet.values()):
+            return fleet
+        print("  A warehouse needs at least one vehicle")
 
-    net = load_network(args.net)
-    sumo = SumoClient(args.net, binary="sumo-gui")
-    view, router = MapView(), Router(net)
-    clipboard = None if args.manual else open_clipboard()
-    blocks = []
+
+def create_at(lat, lon, net_file, router, view):
+    """Check the point, ask id and fleet, save. Returns True if saved."""
+    print(f"\nSelected  lat={lat}  lon={lon}")
+    reachable = False
+    for kind in VEHICLES:
+        road = router.nearest_road(lat, lon, kind)
+        if road:
+            reachable = True
+            print(f"  {kind:<12} road {road.distance_to_road:.0f} m away")
+        else:
+            print(f"  {kind:<12} NO road nearby")
+    if not reachable:
+        print("  No vehicle can reach this spot")
+        return False
+    if input("Use this location? (Y/n): ").strip().lower() == "n":
+        return False
+
+    entries = warehouse_store.read(net_file)
+    used = {entry["id"] for entry in entries}
+    default = next_id(used)
+    while True:
+        name = input(f"Warehouse id [{default}]: ").strip() or default
+        if name not in used and re.fullmatch(r"\w+", name):
+            break
+        print("  Use a new name with letters, numbers or _ only")
+
+    entries.append({"id": name, "lat": lat, "lon": lon, "fleet": ask_fleet()})
+    path = warehouse_store.save(net_file, entries)
+    view.add_warehouse(name, lat, lon, label=name)
+    print(f"Saved {name} to {path}")
+    return True
+
+
+def pick(net_file, manual=False, at=None):
+    """Create one or more warehouses for this network.
+
+    Args:
+        net_file: Network to open.
+        manual: Paste positions instead of reading the clipboard.
+        at: (lat, lon) to create one warehouse without a window.
+    """
+    net = load_network(net_file)
+    sumo = SumoClient(net_file, binary="sumo" if at else "sumo-gui")
+    view, router = MapView(sumo.has_window), Router(net)
+    clipboard = None if (manual or at) else open_clipboard()
     try:
         sumo.start()
         sumo.define_vehicle_types()
-        used = set()
-        for w in load_warehouses():
-            used.add(w.id)
+        for w in parse_warehouses(warehouse_store.read(net_file)):
             view.add_warehouse(w.id, w.lat, w.lon, label=w.id)
         sumo.step()
-        if clipboard is None and not args.manual:
+
+        if at:
+            point = as_lat_lon(at, view.contains)
+            if point is None:
+                print(f"  {at} is outside this network")
+            else:
+                create_at(*point, net_file, router, view)
+            return
+
+        if clipboard is None and not manual:
             print("Clipboard cannot be read automatically; paste each position instead.")
         print("Existing warehouses are shown as blue squares. Ctrl+C to finish.")
-
         last_seen = read_clipboard(clipboard) if clipboard else ""
         while True:
             pair, last_seen = wait_for_point(clipboard, last_seen)
@@ -130,40 +170,10 @@ def main():
             if point is None:
                 print(f"  {pair} is outside this network, pick again")
                 continue
-            lat, lon = point
-            print(f"\nSelected  lat={lat}  lon={lon}")
-
-            reachable = []
-            for kind in VEHICLES:
-                road = router.nearest_road(lat, lon, kind)
-                if road:
-                    reachable.append(kind)
-                    print(f"  {kind:<12} road {road.distance_to_road:.0f} m away")
-                else:
-                    print(f"  {kind:<12} NO road nearby")
-            if not reachable:
-                print("  No vehicle can reach this spot, pick again")
-                continue
-            if input("Use this location? (Y/n): ").strip().lower() == "n":
-                continue
-
-            default = next_id(used)
-            while True:
-                name = input(f"Warehouse id [{default}]: ").strip() or default
-                if name not in used and re.fullmatch(r"\w+", name):
-                    break
-                print("  Use a new name with letters, numbers or _ only")
-            fleet = {
-                kind: ask_int(f"  {kind} count [{DEFAULT_FLEET.get(kind, 0)}]: ",
-                              minimum=0, default=DEFAULT_FLEET.get(kind, 0))
-                for kind in VEHICLES
-            }
-            used.add(name)
-            view.add_warehouse(name, lat, lon, label=name)
-            sumo.step()
-            blocks.append(format_block(name, lat, lon, fleet))
-            print("\nPaste this inside WAREHOUSES in config/warehouses.py:\n")
-            print(blocks[-1])
+            if create_at(*point, net_file, router, view):
+                sumo.step()
+                if input("Add another warehouse? (y/N): ").strip().lower() != "y":
+                    return
     except (KeyboardInterrupt, EOFError):
         print()
     except SimulationClosed:
@@ -172,10 +182,8 @@ def main():
         sumo.close()
         if clipboard is not None:
             clipboard.destroy()
-        if blocks:
-            print("\n===== All new warehouses =====\n")
-            print("\n".join(blocks))
 
 
 if __name__ == "__main__":
-    main()
+    from main import main
+    main(["add-warehouse", *sys.argv[1:]])

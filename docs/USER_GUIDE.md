@@ -11,7 +11,7 @@
 
 With `n`, the app waits until every vehicle is back, then asks you to press Enter.
 
-Orders are accepted from 8:00 AM to 10:00 PM IST, whatever your computer's time zone.
+Orders are accepted from 8:00 AM to 10:00 PM IST (set in `config/constants.py`), whatever your computer's time zone.
 The hours use the real clock even when `SIM_SPEED` is not 1.
 
 ## Order status
@@ -19,23 +19,24 @@ The hours use the real clock even when `SIM_SPEED` is not 1.
 `created -> booked -> out_for_delivery -> delivered` or `failed`,
 or `created -> cannot_deliver` when no warehouse can reach the location.
 
-## Warehouse picker
+## Warehouses
+
+On the first run for a network you are asked to create a warehouse. Later:
 
 ```bash
-python tools/pick_warehouse.py            # reads the clipboard automatically
-python tools/pick_warehouse.py --manual   # you paste each position
-python tools/pick_warehouse.py --net other.net.xml
+python main.py add-warehouse
+python main.py list-warehouses
+python main.py remove-warehouse warehouse_2
 ```
 
-For each point it shows the distance to the nearest road per vehicle type, asks
-for an id and vehicle counts, and prints a config block. Press `Ctrl+C` to finish;
-all new blocks are printed again. It does not edit any file.
+For each point the picker shows the distance to the nearest road per vehicle type,
+asks for an id and vehicle counts, and saves it. `Ctrl+C` finishes.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| `Network file not found` | Copy your network into `network/` (see `network/README.md`) |
+| `Network file not found` | Set `NETWORK_FILE` in `config/settings.py` |
 | `no geo-coordinates` | Rebuild the network from OpenStreetMap |
 | "No usable road" | The point is over 200 m from a road, or outside the map |
 | Picker says the clipboard cannot be read | Paste manually. On Linux, install `python3-tk` for auto-detect |

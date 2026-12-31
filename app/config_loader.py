@@ -1,10 +1,15 @@
 """Turn the warehouse config into objects and catch mistakes early."""
+from app import warehouse_store
 from app.models import Warehouse
 from config.vehicles import LARGE_ORDER_VEHICLE, QUANTITY_RULES, VEHICLES
-from config.warehouses import WAREHOUSES
 
 
-def load_warehouses(entries=WAREHOUSES):
+def load_warehouses(net_file):
+    """Warehouses saved for this network; empty list if none yet."""
+    return parse_warehouses(warehouse_store.read(net_file))
+
+
+def parse_warehouses(entries):
     """Return a list of Warehouse objects.
 
     Raises:
@@ -28,6 +33,4 @@ def load_warehouses(entries=WAREHOUSES):
                 raise ValueError(f"{name}: {kind} count must be 0 or more")
         seen.add(name)
         warehouses.append(Warehouse(name, lat, lon, dict(entry["fleet"])))
-    if not warehouses:
-        raise ValueError("No warehouses configured")
     return warehouses
